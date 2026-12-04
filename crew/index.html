@@ -256,11 +256,12 @@ main{position:relative}
 
 @keyframes bob{50%{transform:translateY(-8px) rotate(-1deg)}}
 .d-title p{margin-top:12px;font-weight:600;font-size:clamp(15px,2vw,19px);color:#0f2a2c;background:rgba(255,255,255,.85);display:inline-block;padding:6px 16px;border-radius:999px}
-.waypoint{position:absolute;z-index:8;left:max(20px,env(safe-area-inset-left,0px));bottom:calc(14vh + var(--bar-h));max-width:min(420px,calc(100vw - 40px));opacity:0;transform:translateY(20px);transition:opacity .45s,transform .45s}
+.waypoint{position:absolute;z-index:45;left:max(20px,env(safe-area-inset-left,0px));bottom:calc(14vh + var(--bar-h));max-width:min(420px,calc(100vw - 40px));opacity:0;transform:translateY(20px);transition:opacity .45s,transform .45s}
 .waypoint.on{opacity:1;transform:none}
 .waypoint .alt{font:500 12px/1 var(--f-mono);letter-spacing:.14em;color:var(--river);background:rgba(5,16,15,.75);padding:6px 10px;border-radius:4px;display:inline-block}
 .waypoint h2{font-family:var(--f-display);font-size:clamp(29px,4.6vw,53px);margin-top:10px;text-shadow:0 3px 0 #0b1e1f,0 8px 26px rgba(0,0,0,.5)}
 .waypoint p{margin-top:8px;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.85);max-width:36ch}
+@media (max-width:640px){.waypoint{background:linear-gradient(180deg,rgba(5,16,15,.66),rgba(5,16,15,.52));border-radius:14px;padding:12px 14px 14px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);box-shadow:0 6px 18px rgba(0,0,0,.25)}.waypoint .alt{background:rgba(61,179,207,.16)}.waypoint h2{margin-top:8px}}
 .altimeter{position:absolute;z-index:8;right:max(18px,env(safe-area-inset-right,0px));top:46%;transform:translateY(-50%);height:40vh;width:44px;display:flex;flex-direction:column;align-items:center;gap:8px;font:11px var(--f-mono);text-shadow:0 1px 4px #000}
 .altimeter .tk{flex:1;width:3px;background:rgba(255,255,255,.3);border-radius:2px;position:relative}
 .altimeter .dot{position:absolute;left:50%;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 3px rgba(255,255,255,.85);top:0}
@@ -297,7 +298,7 @@ main{position:relative}
 .chip b{color:var(--tan);font-weight:500;font-variant-numeric:tabular-nums}
 .chip.bump{animation:bump .4s}
 @keyframes bump{50%{transform:scale(1.18)}}
-.card{position:absolute;z-index:10;width:min(270px,calc(100vw - 32px));background:#fffdf4;color:#1b2a2a;border-radius:16px;padding:14px 16px 16px;box-shadow:0 14px 40px rgba(0,0,0,.4);font-size:15px;line-height:1.45}
+.card{position:absolute;z-index:46;width:min(270px,calc(100vw - 32px));background:#fffdf4;color:#1b2a2a;border-radius:16px;padding:14px 16px 16px;box-shadow:0 14px 40px rgba(0,0,0,.4);font-size:15px;line-height:1.45}
 .card h3{font-family:var(--f-display);font-size:24px;line-height:1;margin:0 26px 6px 0;color:#1b2a2a}
 .card .x{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:50%;border:0;background:#e8eee9;cursor:pointer;font:700 16px/1 var(--f-body);color:#1b2a2a}
 .minimap{position:absolute;z-index:8;right:max(16px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);width:56px;height:min(46vh,231px);padding:0;border:2px solid rgba(255,255,255,.85);border-radius:10px;overflow:hidden;cursor:pointer;background:#123 url(/img/minimap.webp) center/100% 100% no-repeat;box-shadow:0 8px 24px rgba(0,0,0,.4)}
@@ -970,14 +971,18 @@ main{position:relative}
   }
   const heroP=()=>{ const r=descent.getBoundingClientRect(); return clamp(-r.top/(r.height-H)); };
   const hvs=[...document.querySelectorAll('#valley .hv')];
+  /* Reduce Motion: no continuous camera move; the scene steps to each chapter with a soft fade */
+  const RSTOPS=waypoints.map(w=>(+w.dataset.from + +w.dataset.to)/2); let lastStop=null;
+  const redStop=q=>{ let s=0; waypoints.forEach((w,i)=>{ if(q>=+w.dataset.from) s=RSTOPS[i]; }); if(q>=.94) s=1; return s; };
   function renderHero(){
     if(current!=='home') return;
-    const p=reduce?0:heroP(), e=ease(p), pan=e*maxPan, zoom=1.12-.12*e;
+    const rp=heroP(), p=reduce?redStop(rp):rp, e=ease(p), pan=e*maxPan, zoom=1.12-.12*e;
+    if(reduce){ if(lastStop!==null&&p!==lastStop&&valley.animate){ for(const el of [valley,bridges,pines]) el.animate([{opacity:.12},{opacity:1}],{duration:450,easing:'ease-out'}); } lastStop=p; }
     { const ox=LW/2, oy=pan+H/2; valley.style.transform=bridges.style.transform=`translate3d(${ox*(1-zoom)}px,${oy*(1-zoom)-pan}px,0) scale(${zoom})`; }
     { const z2=zoom*(1+.18*e), ox=LW/2, oy=pan*1.1+H; pines.style.transform=`translate3d(${ox*(1-z2)}px,${oy*(1-z2)-pan*1.1}px,0) scale(${z2})`; } pines.style.opacity=1-clamp(((pan+H)/(LW/IW)-1000)/260);
-    const t=clamp((p-.06)/.18); dTitle.style.opacity=1-t; dTitle.style.pointerEvents=t>.5?'none':'auto'; dTitle.style.transform=`translate(-50%,${-t*80}px) scale(${1+t*.2})`;
-    waypoints.forEach(w=>w.classList.toggle('on',p>=+w.dataset.from&&p<+w.dataset.to));
-    const k=clamp((p-.86)/.11);
+    const t=reduce?(rp>=.12?1:0):clamp((rp-.06)/.18); dTitle.style.opacity=1-t; dTitle.style.pointerEvents=t>.5?'none':'auto'; dTitle.style.transform=`translate(-50%,${-t*80}px) scale(${1+t*.2})`;
+    waypoints.forEach(w=>w.classList.toggle('on',rp>=+w.dataset.from&&rp<+w.dataset.to));
+    const k=reduce?(rp>=.9?1:0):clamp((rp-.86)/.11);
     view.p=p; view.pan=pan; view.zoom=zoom; renderExtras(p,pan);
     { const u=LW/IW, top=pan/u, bot=(pan+H)/u; [[0,1376],[896,2272],[1792,3168]].forEach(([a,b],i)=>{ const v=hvs[i]; if(!v) return; const on=b>top-200&&a<bot+200; if(on&&v.paused) v.play().catch(()=>{}); else if(!on&&!v.paused) v.pause(); }); }
     peek.style.transform=`translateY(${150-150*ease(k)}%) rotate(${(1-k)*8}deg)`; peek.style.opacity=k>0?1:0; const live=k>.3; peek.style.pointerEvents=live?'auto':'none'; peek.tabIndex=live?0:-1;
